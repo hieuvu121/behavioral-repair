@@ -174,3 +174,31 @@ def test_dev_fix_method_comparison():
 def test_test_edit_policy_follows_prompt_version():
     from brepair.repair import test_edit_policy
     assert test_edit_policy("v1") == "restore" and test_edit_policy("v2") == "keep"
+
+
+def test_render_view_md_with_api_replacement():
+    from brepair.analysis import render_view_md
+    view = {"project": "p", "sample_id": "abcdef123456",
+            "dependency": {"group_id": "g", "artifact_id": "a", "previous_version": "1",
+                           "new_version": "2", "update_type": "MAJOR"},
+            "outcome": "plausible", "iterations": 0, "tests_total": 3, "flaky_tests": [],
+            "invalid_rules": [], "error_methods": [], "rationales": [], "prelabels": [],
+            "dev_fix": {"file_overlap": 1.0, "added_lines_jaccard": 0.5, "removed_lines_jaccard": 1.0,
+                        "identical": False,
+                        "methods": {"matches_dev_fix": False, "flags": ["different_api_replacement"],
+                                    "same_methods": ["A#m()"], "missing_in_repair": [],
+                                    "extra_in_repair": [],
+                                    "api_replacement": {"A#m()": {
+                                        "repair": {"added": ["x", "y"], "removed": []},
+                                        "dev_fix": {"added": ["x"], "removed": []}, "same": False}}}}}
+    md = render_view_md(view, "diff", "dev diff")
+    assert "API change in `A#m()`" in md and "## Heuristic pre-labels" in md
+
+
+def test_dev_fix_import_only_match():
+    from brepair.analysis import compare_methods_with_dev_fix
+    dev = [{"path": "A.java", "imports_added": ["x.cj.T"], "methods": []}]
+    assert compare_methods_with_dev_fix([{"path": "A.java", "imports_added": ["x.cj.T"], "methods": []}], dev)[
+        "matches_dev_fix"]
+    r = compare_methods_with_dev_fix([{"path": "A.java", "imports_added": ["java.sql.T"], "methods": []}], dev)
+    assert not r["matches_dev_fix"] and r["flags"] == ["different_imports"]

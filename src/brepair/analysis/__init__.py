@@ -188,7 +188,7 @@ def _api_change(m: dict) -> dict[str, list[str]]:
 def compare_methods_with_dev_fix(repair_facts: list[dict], dev_facts: list[dict]) -> dict:
     """Method-level comparison of a repair with the developer fix (main code only). Flags RQ1 candidates whose repair
     differs from the developer's even when the tests pass: missing or extra changed methods, or a different API
-    replacement (calls added/removed) in a method both changed."""
+    replacement (calls added/removed) in a method both changed, or different added imports."""
     rm, dm = _changed_methods(repair_facts), _changed_methods(dev_facts)
     same = sorted(set(rm) & set(dm))
     api = {}
@@ -208,6 +208,10 @@ def compare_methods_with_dev_fix(repair_facts: list[dict], dev_facts: list[dict]
         reasons.append("extra_methods")
     if any(not v["same"] for v in api.values()):
         reasons.append("different_api_replacement")
+    if imports:
+        reasons.append("different_imports")
+    # An import-only fix changes no method: it matches when neither side changes a method and the imports agree.
+    matches = not reasons and (bool(same) or (not rm and not dm and bool(repair_facts) and bool(dev_facts)))
     return {
         "same_methods": same,
         "missing_in_repair": sorted(set(dm) - set(rm)),
@@ -215,7 +219,7 @@ def compare_methods_with_dev_fix(repair_facts: list[dict], dev_facts: list[dict]
         "api_replacement": api,
         "same_api_replacement": all(v["same"] for v in api.values()) if api else None,
         "imports_differ": imports,
-        "matches_dev_fix": not reasons and bool(same),
+        "matches_dev_fix": matches,
         "flags": reasons,
     }
 
@@ -311,9 +315,9 @@ def render_view_md(v: dict, patch: str, dev_patch: str | None) -> str:
                     f"- same methods: {', '.join(mm['same_methods']) or 'none'}",
                     f"- missing in repair: {', '.join(mm['missing_in_repair']) or 'none'}",
                     f"- extra in repair: {', '.join(mm['extra_in_repair']) or 'none'}"]
-            for k, v in mm["api_replacement"].items():
-                out.append(f"- API change in `{k}`: repair +{v['repair']['added']} -{v['repair']['removed']}; "
-                           f"dev fix +{v['dev_fix']['added']} -{v['dev_fix']['removed']} (same: {v['same']})")
+            for k, ac in mm["api_replacement"].items():
+                out.append(f"- API change in `{k}`: repair +{ac['repair']['added']} -{ac['repair']['removed']}; "
+                           f"dev fix +{ac['dev_fix']['added']} -{ac['dev_fix']['removed']} (same: {ac['same']})")
         out += ["```diff", dev_patch.rstrip(), "```"]
     out += ["", "## Heuristic pre-labels (to confirm)"]
     if v["prelabels"]:
