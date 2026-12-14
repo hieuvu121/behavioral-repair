@@ -1,0 +1,72 @@
+# Phase 2: one sample end-to-end. Paths are relative to the project root.
+run_id: phase2-e2e-gemini   # new folder per provider/model: phase2-e2e = Groq, phase2-e2e-openrouter = OpenRouter (never ran)
+seed: 42
+bump_root: external/bump
+results_root: results
+cache_root: data_cache
+
+selection:
+  name: phase2-e2e
+  n: 1
+  failure_categories: [COMPILATION_FAILURE]
+  update_types: null
+  prefer_dev_fix: true
+  pre_passes_required: 2      # A6
+  min_tests: 1                # A4
+  include_ids: [28be199c825d419957bc753a9519e8e9ecc6a08e]   # license-maven-plugin (Phase 2 test sample)
+  exclude_ids: []
+  max_candidates: 40
+  github_fallback: true       # A8: only if the pre run yields no test count
+
+env:
+  platform: linux/amd64       # BUMP images are amd64-only (emulated on Apple Silicon)
+  network: none               # A3
+  maven_offline: true
+  cpus: 4
+  memory_gb: 6
+  max_local_images: 5
+  timeouts_s: {compile: 900, test: 1800, verify: 2400, tool: 120}
+  keep_images: false
+  keep_workspaces: true
+  rerun_failed_tests: true    # A6
+  m2_supplement: true         # A23 env fix (a): add pre-image artifacts the breaking repo lacks
+  dev_fix_check: true         # A24: build+test the developer fix during selection (recorded)
+  coverage: true              # A25: JaCoCo coverage of the changed lines/methods during evaluation
+
+llm:
+  provider: openai            # OpenAI-compatible API; here Google Gemini. "anthropic" = Claude (switch model + api_key_env too)
+  base_url: https://generativelanguage.googleapis.com/v1beta/openai/
+  api_key_env: GEMINI_API_KEY
+  model: gemini-3.8-flash     # pinned (stable, function calling); free tier; PIPELINE TESTING ONLY (A12). Never substituted
+  temperature: null           # not supported by Claude Opus 5.5 (400) -> not sent
+  seed: null                  # not sent: Gemini rejects it (400 "Unknown name seed"); outputs are not deterministic (A20)
+  max_output_tokens: 16000    # includes thinking tokens
+  reasoning_effort: medium    # OpenAI-compatible reasoning_effort (OpenRouter: reasoning.effort)
+  thinking_display: summarized  # Anthropic only; ignored for openai
+  prompt_caching: true
+  request_timeout_s: 600
+  max_retries: 8              # our own counted retries (429/5xx); daily quota -> provider_error, no retry (A26)
+  pricing:                    # USD per 1M tokens; free tiers are billed $0, the tracker uses a shadow price (A19). Others: provider list prices, Claude checked 2026-12-06, Groq 2026-12-07
+    gemini-3.8-flash: {input_per_1m: 0.75, output_per_1m: 3.75, cached_input_per_1m: 0.075}  # free tier $0; shadow = paid tier through 2026-12-31 (doubles 2027-01-01), checked 2026-12-14
+    openai/gpt-oss-120b:free: {input_per_1m: 0.09, output_per_1m: 0.36}  # free ($0 billed); shadow price = paid openai/gpt-oss-120b on OpenRouter, 2026-12-09
+    openai/gpt-oss-120b: {input_per_1m: 0.33, cached_input_per_1m: 0.17, output_per_1m: 0.71}  # Groq; conservative (older, higher) list price, newer pages show 0.15/0.60
+    claude-opus-5-5: {input_per_1m: 4.00, output_per_1m: 20.00, cached_input_per_1m: 0.20, cache_write_per_1m: 5.00}
+    claude-sonnet-5-5: {input_per_1m: 2.00, output_per_1m: 10.00, cached_input_per_1m: 0.10, cache_write_per_1m: 2.50}
+    claude-haiku-5-5: {input_per_1m: 0.10, output_per_1m: 0.50, cached_input_per_1m: 0.01, cache_write_per_1m: 0.125}
+    gpt-6-luna: {input_per_1m: 0.10, cached_input_per_1m: 0.01, output_per_1m: 0.50}
+
+repair:
+  max_iterations: 5
+  max_tool_calls_per_iteration: 25
+  feedback: [compile, test]   # RQ3 adds: snapshot
+  feedback_max_chars: 6000
+  tool_output_max_chars: 12000
+  prompt_version: v1
+
+budget:
+  max_usd: 2.0                # Phase 2 share of the USD 10 pilot budget
+  max_tokens: 20000000
+
+snapshot:
+  enabled: false
+  impl: "null"

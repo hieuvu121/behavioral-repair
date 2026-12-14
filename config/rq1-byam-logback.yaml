@@ -1,0 +1,53 @@
+# RQ1 import run (A27): Byam's published repairs, re-run in our environment. NO LLM calls (no `llm:` section).
+# First slice: the logback samples. Paths are relative to the project root.
+run_id: rq1-byam-logback
+seed: 42
+bump_root: external/bump
+results_root: results
+cache_root: data_cache
+
+selection:
+  name: byam-logback
+  n: 4
+  failure_categories: [COMPILATION_FAILURE]
+  update_types: null
+  prefer_dev_fix: false
+  pre_passes_required: 2      # A6
+  min_tests: 1                # A4
+  include_ids:                # verified in this order
+    - 90ffd2cd31edecf778d14d0015da9ceab7e53081   # pay-adminusers, logback-classic 1.2.11 -> 1.4.0
+    - 07fad972bb884e9fa6143b4f870d08305811607d   # pay-adminusers, 1.2.11 -> 1.4.1
+    - dcc95f410847ab308db2f2a31ab13e32dc65c670   # pay-adminusers, 1.2.11 -> 1.4.5
+    - d401e189fb6435110e3dc4ca1a94838f167e7ddf   # pdb, 1.2.11 -> 1.4.4
+  exclude_ids: []
+  max_candidates: 4           # only the samples above
+  github_fallback: true
+
+env:
+  platform: linux/amd64
+  network: none               # A3
+  maven_offline: true
+  cpus: 4
+  memory_gb: 6
+  max_local_images: 5
+  timeouts_s: {compile: 900, test: 1800, verify: 2400, tool: 120}
+  keep_images: false
+  keep_workspaces: true
+  rerun_failed_tests: true    # A6
+  m2_supplement: true         # A23 env fix (a)
+  dev_fix_check: true         # A24: filter (dev_fix_fails_in_env); no dev fix -> environment_unverified
+  coverage: true              # A25
+
+imports:
+  source: byam
+  path: external/bacardi      # github.com/chains-project/bacardi (commit recorded in run.json)
+  outcomes: [BUILD_SUCCESS, TEST_FAILURE]
+  prompts: null               # all 8
+  models: null                # all 5
+  dedupe: true
+  coverage_only_if_passed: true
+  keep_workspaces: false
+
+budget:
+  max_usd: 0                  # no LLM calls in this run
+  max_tokens: 0

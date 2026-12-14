@@ -1,0 +1,15 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+external/
+results/
+data_cache/
+javatools/target/
+.DS_Store
+.env.*
+*.env
+!.env.example
+javatools/dependency-reduced-pom.xml

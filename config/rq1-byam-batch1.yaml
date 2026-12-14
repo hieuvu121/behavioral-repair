@@ -1,0 +1,57 @@
+# RQ1 import run (A27): Byam's published repairs, re-run in our environment. NO LLM calls (no `llm:` section).
+# Batch 1 of the filtered import: the 7 Byam samples with a developer fix; only repairs the paper reports as
+# BUILD_SUCCESS (mvn test passed). Paths are relative to the project root.
+run_id: rq1-byam-batch1
+seed: 42
+bump_root: external/bump
+results_root: results
+cache_root: data_cache
+
+selection:
+  name: byam-batch1-devfix
+  n: 7
+  failure_categories: [COMPILATION_FAILURE]
+  update_types: null
+  prefer_dev_fix: true
+  pre_passes_required: 2      # A6
+  min_tests: 1                # A4
+  include_ids:                # verified in this order (Byam BUILD_SUCCESS records / unique patches)
+    - 0abf7148300f40a1da0538ab060552bca4a2f1d8   # biapi (22/17)
+    - 0305beafdecb0b28f7c94264ed20cdc4e41ff067   # pdb (39/16)
+    - 979d6237a50840cd925cc1a33c415ffbbbc42846   # guice (36/10, all test-only)
+    - 0a11c04038eae517540051dbf51f7f26b7221f20   # simplelocalize-cli (33/8)
+    - 1ef97ea6c5b6e34151fe6167001b69e003449f95   # flink-faker (12/7)
+    - dbdc7d2c4a28a8d65edcd0cdece91c0bc357b869   # ci-sauce (2/2)
+    - 28be199c825d419957bc753a9519e8e9ecc6a08e   # license-maven-plugin (2/2)
+  exclude_ids: []
+  max_candidates: 7           # only the samples above
+  github_fallback: true
+
+env:
+  platform: linux/amd64
+  network: none               # A3
+  maven_offline: true
+  cpus: 4
+  memory_gb: 6
+  max_local_images: 5
+  timeouts_s: {compile: 900, test: 1800, verify: 2400, tool: 120}
+  keep_images: false
+  keep_workspaces: true
+  rerun_failed_tests: true    # A6
+  m2_supplement: true         # A23 env fix (a)
+  dev_fix_check: true         # A24: filter (dev_fix_fails_in_env); no dev fix -> environment_unverified
+  coverage: true              # A25
+
+imports:
+  source: byam
+  path: external/bacardi      # github.com/chains-project/bacardi (commit recorded in run.json)
+  outcomes: [BUILD_SUCCESS]   # filtered import: paper says mvn test passed
+  prompts: null               # all 8
+  models: null                # all 5
+  dedupe: true
+  coverage_only_if_passed: true
+  keep_workspaces: false
+
+budget:
+  max_usd: 0                  # no LLM calls in this run
+  max_tokens: 0

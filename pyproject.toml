@@ -1,0 +1,52 @@
+[project]
+name = "brepair"
+version = "0.1.0"
+description = "Behavioral snapshot research framework for LLM repairs of breaking dependency updates (BUMP)"
+requires-python = ">=3.12"
+dependencies = [
+  "typer>=0.12",
+  "pydantic>=2.7",
+  "pyyaml>=6",
+  "docker>=7.1",
+  "openai>=1.50",
+  "unidiff>=0.7",
+  "gitpython>=3.1",
+  "junitparser>=3.1",
+  "tenacity>=8.3",
+  "loguru>=0.7",
+  "python-dotenv>=1.0",
+  "requests>=2.32",
+  "pandas>=2.2",
+  "matplotlib>=3.9",
+  "seaborn>=0.13",
+  "scipy>=1.13",
+  "statsmodels>=0.14",
+  "streamlit>=1.38",
+  "anthropic>=2.17.0",
+]
+
+[project.scripts]
+brepair = "brepair.cli:app"
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.6", "jupyter>=1.0"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/brepair"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["E501", "B008"]  # B008: typer options in defaults are idiomatic
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["integration: needs Docker and BUMP images"]
+addopts = "-m 'not integration'"
