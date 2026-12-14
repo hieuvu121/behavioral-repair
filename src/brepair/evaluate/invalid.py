@@ -234,6 +234,27 @@ def _check_tests(rep: InvalidReport, paths: list[str], before_text, after_text, 
         rep.violations.extend(compare_test_facts(p, f.get("before"), f.get("after")))
 
 
+_STR_RE = re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])+\'')
+_NUM_RE = re.compile(r"(?<![\w.])-?(?:0[xX][0-9a-fA-F_]+|\d[\d_]*(?:\.\d+)?(?:[eE][+-]?\d+)?)[lLfFdD]?(?![\w.])")
+_KW_RE = re.compile(r"\b(true|false|null)\b")
+_MODE_RE = re.compile(r"\b(times|atLeast|atLeastOnce|atMost|atMostOnce|never|only|calls|timeout|after)\s*\(")
+
+
+def arg_tokens(text: str) -> Counter:
+    """Literals and Mockito verification modes in an assertion's text (A29: a change means a weakened argument)."""
+    toks: Counter = Counter()
+    for m in _STR_RE.finditer(text):
+        toks["lit:" + m.group(0)] += 1
+    rest = _STR_RE.sub(" ", text)
+    for m in _NUM_RE.finditer(rest):
+        toks["num:" + m.group(0).rstrip("lLfFdD").replace("_", "")] += 1
+    for m in _KW_RE.finditer(rest):
+        toks["kw:" + m.group(1)] += 1
+    for m in _MODE_RE.finditer(rest):
+        toks["mode:" + m.group(1)] += 1
+    return toks
+
+
 def _by_name(side: dict) -> dict[str, list[dict]]:
     out: dict[str, list[dict]] = {}
     for c in side.get("callables", []):
@@ -289,6 +310,16 @@ def compare_test_facts(path: str, before: dict | None, after: dict | None) -> li
         sa = sum(a.get("swallowed", False) for c in al for a in c.get("assertions", []))
         if sa > sb:
             out.append(weak(f"assertion(s) wrapped in a catch that swallows failures in {key}: {sb}->{sa}"))
+        for kind in sorted(set(kb) & set(ka)):
+            lb = sum((arg_tokens(a["text"]) for c in bl for a in c.get("assertions", []) if a["kind"] == kind),
+                     Counter())
+            la = sum((arg_tokens(a["text"]) for c in al for a in c.get("assertions", []) if a["kind"] == kind),
+                     Counter())
+            if lb != la:
+                gone, new = lb - la, la - lb
+                out.append(weak(f"assertion argument(s) changed in {key} ({kind}): removed "
+                                f"{sorted(k.split(':', 1)[1] for k in gone.elements())} added "
+                                f"{sorted(k.split(':', 1)[1] for k in new.elements())}"))
         tb = Counter(a["text"] for c in bl for a in c.get("assertions", []))
         ta = Counter(a["text"] for c in al for a in c.get("assertions", []))
         changed_assertions += sum((tb - ta).values())

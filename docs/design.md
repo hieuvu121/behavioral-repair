@@ -5,10 +5,18 @@ Inputs: `../v1.md` (spec), `phase0-report.md` (environment facts), `assumptions.
 
 ---
 
+## 0. Research questions (owner's wording, 2026-12-14)
+
+- **RQ1:** What types of behavioral errors do agent repairs make that still compile and pass the existing tests? (Goal: a taxonomy, e.g. return values, exceptions.)
+- **RQ2:** To what extent can behavioral snapshots detect incorrect repairs that still compile and pass the existing test suite?
+- **RQ3:** Does adding snapshot differences to the agent's feedback loop increase the rate of behavior-preserving repairs, compared with compile and test feedback only?
+
+RQ1 data comes from our own agent and from imported published repairs (A27). Byam is single-shot prompting, not an agent, so every RQ1 record is labeled by its source (`source`, `paper`, `model`, `prompt`) and Byam results are never pooled silently with agent results.
+
 ## 1. Goals and non-goals
 
 **Goals**
-- RQ1 now: run an LLM repair agent on BUMP `COMPILATION_FAILURE` samples, classify the outcomes, detect invalid repairs, and support manual labeling of *plausible* repairs into behavior-preserving or behavior-breaking (with an error type).
+- RQ1 now: collect repairs of BUMP `COMPILATION_FAILURE` samples (our agent, and imported published repairs, A27), classify the outcomes, detect invalid repairs, and support manual labeling of *plausible* main-code repairs into behavior-preserving or behavior-breaking with an error type, building the RQ1 taxonomy.
 - RQ2/RQ3 later, without refactoring: snapshot capture and comparison are behind interfaces, and the repair loop's feedback is a list of pluggable sources chosen by config.
 - Reproducible: config, seed, temperature, git hash, image digests, and every prompt and response are stored.
 

@@ -143,12 +143,21 @@ def stage_done(sp: SamplePaths, stage: str, config_hash: str | None) -> bool:
 
 SUMMARY_FIELDS = [
     "run_id", "llm_provider", "llm_model", "sample_id", "project", "dependency", "from_version", "to_version", "update_type", "has_dev_fix",
-    "env_check", "state", "reason", "outcome", "invalid_rules", "test_change", "flaky_tests", "iterations", "stop_reason",
+    "env_check", "state", "reason", "outcome", "invalid_rules", "test_change", "change_scope", "flaky_tests", "iterations", "stop_reason",
     "tests_total", "tests_failed", "files_changed", "lines_added", "lines_removed",
     "coverage_status", "changed_code_lines", "changed_lines_covered", "changed_methods", "changed_methods_covered",
     "input_tokens", "output_tokens", "cost_usd", "llm_calls", "rate_limit_retries", "rejected_tool_calls",
     "time_verify_s", "time_repair_s", "time_evaluate_s", "behavior_label", "error_types",
+    "dev_fix_matches", "dev_fix_flags",
 ]
+
+
+def dev_fix_summary(view_path: Path) -> dict:
+    """Method-level developer-fix comparison from an analysis view (None when there is no dev fix or no analysis)."""
+    m = (((read_json(view_path, {}) or {}).get("dev_fix") or {}).get("methods")) or {}
+    if not m or "error" in m:
+        return {"dev_fix_matches": None, "dev_fix_flags": [m["error"]] if "error" in m else None}
+    return {"dev_fix_matches": m.get("matches_dev_fix"), "dev_fix_flags": m.get("flags")}
 
 
 def rebuild_summary(rp: RunPaths) -> list[dict]:
@@ -178,6 +187,7 @@ def rebuild_summary(rp: RunPaths) -> list[dict]:
         for k in ("llm_provider", "llm_model"):
             if base.get(k) is None:
                 base[k] = run_llm.get(k)
+        base.update(dev_fix_summary(sp.analysis / "view.json"))
         lab = labels.get(sid)
         if lab:
             base["behavior_label"] = lab.get("label")

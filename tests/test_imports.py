@@ -112,19 +112,25 @@ def test_imports_table_flags_disagreement(tmp_path):
     def rec(model, paper):
         return {"source": "byam", "paper": "Byam", "model": model, "prompt": "baseline", "paper_outcome": paper}
 
-    cases = {  # patch_id: (records, our outcome, our build outcome)
-        "aaa": ([rec("m1", "BUILD_SUCCESS"), rec("m2", "BUILD_SUCCESS")], "plausible", "plausible"),
-        "bbb": ([rec("m3", "BUILD_SUCCESS")], "invalid", "plausible"),  # e.g. test edits
-        "ccc": ([rec("m4", "BUILD_SUCCESS")], "test_fail", "test_fail"),  # disagrees with the paper
-        "ddd": ([rec("m5", "TEST_FAILURE")], "test_fail", "test_fail"),
+    cases = {  # patch_id: (records, our outcome, our build outcome, change scope, flaky)
+        "aaa": ([rec("m1", "BUILD_SUCCESS"), rec("m2", "BUILD_SUCCESS")], "plausible", "plausible", "main_only", False),
+        "bbb": ([rec("m3", "BUILD_SUCCESS")], "invalid", "plausible", "main_and_test", False),  # weakened test
+        "ccc": ([rec("m4", "BUILD_SUCCESS")], "test_fail", "test_fail", "main_only", False),  # disagrees
+        "ddd": ([rec("m5", "TEST_FAILURE")], "test_fail", "test_fail", "main_only", False),
+        "eee": ([rec("m6", "BUILD_SUCCESS")], "plausible", "plausible", "test_only", False),  # adapted test only
+        "fff": ([rec("m7", "BUILD_SUCCESS")], "plausible", "plausible", "main_only", True),  # A15: flaky apart
     }
-    for pid, (records, out, build) in cases.items():
+    for pid, (records, out, build, scope, flaky) in cases.items():
         ip = ImportPaths(sp.root / "imports" / pid)
         write_json(ip.root / "repair.json", {"records": records})
-        write_json(ip.outcome, {"outcome": out, "build_outcome": build, "invalid_rules": []})
+        write_json(ip.outcome, {"outcome": out, "build_outcome": build, "invalid_rules": [], "change_scope": scope,
+                                "flaky_tests": flaky})
         save_status(ip, "analyzed", "done", None, "h")
     rows = rebuild_imports(rp)
-    assert len(rows) == 5
+    assert len(rows) == 7
+    read = lambda name: [json.loads(x) for x in (rp.root / f"{name}.jsonl").read_text().splitlines()]  # noqa: E731
+    assert [r["model"] for r in read("test_only_passing")] == ["m6"]
+    assert [r["model"] for r in read("rq1_flaky")] == ["m7"]
     assert [r["model"] for r in rows if r["differs_from_paper"]] == ["m4"]
     cand = [json.loads(x) for x in (rp.root / "rq1_candidates.jsonl").read_text().splitlines()]
     assert sorted(r["model"] for r in cand) == ["m1", "m2"]
@@ -133,3 +139,38 @@ def test_imports_table_flags_disagreement(tmp_path):
     inv = [json.loads(x) for x in (rp.root / "passing_but_invalid.jsonl").read_text().splitlines()]
     assert [r["model"] for r in inv] == ["m3"]
     assert all(r["env_check"] == "environment_unverified" for r in rows)
+
+
+def test_change_scope():
+    from brepair.evaluate import change_scope
+    assert change_scope(["src/main/java/A.java"]) == "main_only"
+    assert change_scope(["src/main/java/A.java", "src/test/java/ATest.java"]) == "main_and_test"
+    assert change_scope(["src/test/java/ATest.java"]) == "test_only"
+    assert change_scope(["pom.xml"]) == "other_only"
+
+
+def test_dev_fix_method_comparison():
+    from brepair.analysis import compare_methods_with_dev_fix
+
+    def facts(path, methods):
+        return [{"path": path, "imports_added": [], "methods": methods}]
+
+    def m(key, before_calls, after_calls, status="modified"):
+        return {"key": key, "status": status, "before": {"calls": before_calls}, "after": {"calls": after_calls}}
+    dev = facts("A.java", [m("A#run()", ["g.build", "x.go"], ["g.build", "req.get", "x.go"])])
+    same = facts("A.java", [m("A#run()", ["g.build", "x.go"], ["g.build", "r.get", "x.go"])])
+    r = compare_methods_with_dev_fix(same, dev)
+    assert r["matches_dev_fix"] and r["same_api_replacement"] and r["flags"] == []
+    other = facts("A.java", [m("A#run()", ["g.build", "x.go"], ["g.make", "x.go"]),
+                             m("A#helper()", [], ["y.z"], status="added")])
+    r = compare_methods_with_dev_fix(other, dev)
+    assert not r["matches_dev_fix"]
+    assert set(r["flags"]) == {"extra_methods", "different_api_replacement"}
+    assert r["extra_in_repair"] == ["A.java::A#helper()"]
+    r = compare_methods_with_dev_fix([], dev)
+    assert r["flags"] == ["missing_methods"] and r["missing_in_repair"] == ["A.java::A#run()"]
+
+
+def test_test_edit_policy_follows_prompt_version():
+    from brepair.repair import test_edit_policy
+    assert test_edit_policy("v1") == "restore" and test_edit_policy("v2") == "keep"

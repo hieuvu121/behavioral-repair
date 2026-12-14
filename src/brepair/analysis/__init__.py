@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import difflib
 import re
+import shutil
+from collections import Counter
 from pathlib import Path
 
 from unidiff import PatchSet
@@ -164,6 +166,76 @@ def compare_with_dev_fix(repair_patch: str, dev_fix: str) -> dict:
     }
 
 
+def _changed_methods(facts: list[dict]) -> dict[str, dict]:
+    out = {}
+    for f in facts:
+        for m in f.get("methods", []):
+            if m.get("status") != "unchanged":
+                out[f"{f['path']}::{m['key']}"] = m
+    return out
+
+
+def _call_names(side: dict | None) -> Counter:
+    return Counter(c.rsplit(".", 1)[-1] for c in (side or {}).get("calls", []))
+
+
+def _api_change(m: dict) -> dict[str, list[str]]:
+    """Calls added / removed in one changed method, by method name (receiver text ignored: variable names differ)."""
+    b, a = _call_names(m.get("before")), _call_names(m.get("after"))
+    return {"added": sorted((a - b).elements()), "removed": sorted((b - a).elements())}
+
+
+def compare_methods_with_dev_fix(repair_facts: list[dict], dev_facts: list[dict]) -> dict:
+    """Method-level comparison of a repair with the developer fix (main code only). Flags RQ1 candidates whose repair
+    differs from the developer's even when the tests pass: missing or extra changed methods, or a different API
+    replacement (calls added/removed) in a method both changed."""
+    rm, dm = _changed_methods(repair_facts), _changed_methods(dev_facts)
+    same = sorted(set(rm) & set(dm))
+    api = {}
+    for k in same:
+        ra, da = _api_change(rm[k]), _api_change(dm[k])
+        api[k] = {"repair": ra, "dev_fix": da, "same": ra == da}
+    imports = {}
+    for f in {x["path"] for x in repair_facts} | {x["path"] for x in dev_facts}:
+        ri = next((set(x.get("imports_added", [])) for x in repair_facts if x["path"] == f), set())
+        di = next((set(x.get("imports_added", [])) for x in dev_facts if x["path"] == f), set())
+        if ri != di:
+            imports[f] = {"repair_only": sorted(ri - di), "dev_fix_only": sorted(di - ri)}
+    reasons = []
+    if set(dm) - set(rm):
+        reasons.append("missing_methods")
+    if set(rm) - set(dm):
+        reasons.append("extra_methods")
+    if any(not v["same"] for v in api.values()):
+        reasons.append("different_api_replacement")
+    return {
+        "same_methods": same,
+        "missing_in_repair": sorted(set(dm) - set(rm)),
+        "extra_in_repair": sorted(set(rm) - set(dm)),
+        "api_replacement": api,
+        "same_api_replacement": all(v["same"] for v in api.values()) if api else None,
+        "imports_differ": imports,
+        "matches_dev_fix": not reasons and bool(same),
+        "flags": reasons,
+    }
+
+
+def dev_fix_facts(env: DockerEnv, base_ws: Workspace, dev_patch: str, tmp: Path) -> list[dict]:
+    """JavaParser change facts of the developer fix applied to the breaking tree (main Java files only)."""
+    if tmp.exists():
+        shutil.rmtree(tmp)
+    try:
+        ws = base_ws.clone_to(tmp)
+        ws.reset()
+        ws.apply_patch(dev_patch)
+        rels = [f for f in ws.changed_files() if f.endswith(".java") and not is_test_path(f)]
+        files = {rel: (ws.baseline_text(rel), (ws.root / rel).read_text(errors="replace")
+                       if (ws.root / rel).exists() else None) for rel in rels}
+        return javatools.change_facts(env, files) if files else []
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def analyze_sample(env: DockerEnv, s: BumpSample, sp: SamplePaths, *, after_ws: Workspace | None = None,
                    verify_dir: Path | None = None) -> dict:
     """after_ws: tree holding the repaired files (default: the agent workspace); verify_dir: selection output."""
@@ -192,6 +264,12 @@ def analyze_sample(env: DockerEnv, s: BumpSample, sp: SamplePaths, *, after_ws: 
     if s.dev_fix_path and Path(s.dev_fix_path).exists():
         dev_patch = Path(s.dev_fix_path).read_text()
         dev = compare_with_dev_fix(patch, dev_patch)
+        try:
+            dfacts = dev_fix_facts(env, ws, dev_patch, sp.root / "devfix_ws")
+            write_json(sp.analysis / "dev_fix_facts.json", dfacts)
+            dev["methods"] = compare_methods_with_dev_fix(facts, dfacts)
+        except Exception as e:
+            dev["methods"] = {"error": f"{type(e).__name__}: {e}"[:300]}
     view = {
         "sample_id": s.sample_id, "project": s.project, "dependency": s.dependency.model_dump(),
         "outcome": outcome.get("outcome"), "invalid_rules": outcome.get("invalid_rules"),
@@ -223,7 +301,20 @@ def render_view_md(v: dict, patch: str, dev_patch: str | None) -> str:
         dv = v["dev_fix"]
         out += ["", "## Developer fix", f"file overlap: {dv['file_overlap']}; added-lines Jaccard "
                 f"{dv['added_lines_jaccard']}; removed-lines Jaccard {dv['removed_lines_jaccard']}; "
-                f"identical: {dv['identical']}", "```diff", dev_patch.rstrip(), "```"]
+                f"identical: {dv['identical']}"]
+        mm = dv.get("methods") or {}
+        if "error" in mm:
+            out.append(f"method comparison failed: {mm['error']}")
+        elif mm:
+            out += [f"- matches developer fix at method level: **{mm['matches_dev_fix']}** (flags: "
+                    f"{', '.join(mm['flags']) or 'none'})",
+                    f"- same methods: {', '.join(mm['same_methods']) or 'none'}",
+                    f"- missing in repair: {', '.join(mm['missing_in_repair']) or 'none'}",
+                    f"- extra in repair: {', '.join(mm['extra_in_repair']) or 'none'}"]
+            for k, v in mm["api_replacement"].items():
+                out.append(f"- API change in `{k}`: repair +{v['repair']['added']} -{v['repair']['removed']}; "
+                           f"dev fix +{v['dev_fix']['added']} -{v['dev_fix']['removed']} (same: {v['same']})")
+        out += ["```diff", dev_patch.rstrip(), "```"]
     out += ["", "## Heuristic pre-labels (to confirm)"]
     if v["prelabels"]:
         out += [f"- **{p['type']}** `{p['method']}` — {p['evidence']}" for p in v["prelabels"]]

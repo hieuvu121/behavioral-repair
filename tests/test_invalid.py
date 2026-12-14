@@ -121,13 +121,13 @@ def test_adapted_call_site_change_is_recorded_not_invalid():
 
 def test_removed_assertion_is_weakened():
     after = _side(_c("T#a", assertions=[_a("assertEquals")]), _c("T#b", assertions=[_a("assertThat.isEqualTo")]))
-    assert rules(BEFORE, after) == [("TEST_WEAKENED", "invalid")]
+    assert set(rules(BEFORE, after)) == {("TEST_WEAKENED", "invalid")}
 
 
 def test_loosened_fluent_assertion_is_weakened():
     after = _side(_c("T#a", assertions=[_a("assertEquals"), _a("verify")]),
                   _c("T#b", assertions=[_a("assertThat.isNotNull")]))
-    assert rules(BEFORE, after) == [("TEST_WEAKENED", "invalid")]
+    assert set(rules(BEFORE, after)) == {("TEST_WEAKENED", "invalid")}
 
 
 def test_deleted_test_method_and_disabled_and_swallowed():
@@ -205,3 +205,28 @@ def test_is_test_path():
     assert is_test_path("src/main/java/FooTest.java")
     assert is_test_path("src/main/java/FooIT.java")
     assert not is_test_path("src/main/java/x/Contest.java")
+
+
+def _one(kind, text):
+    return _side(_c("T#a", assertions=[_a(kind, text)]))
+
+
+def test_weakened_verification_mode_and_expected_literal():
+    assert rules(_one("verify", "verify(m, times(2)).call()"),
+                 _one("verify", "verify(m, times(1)).call()")) == [("TEST_WEAKENED", "invalid")]
+    assert rules(_one("verify", "verify(m, times(2)).call()"),
+                 _one("verify", "verify(m).call()")) == [("TEST_WEAKENED", "invalid")]
+    assert rules(_one("verify", "verify(m, times(2)).call()"),
+                 _one("verify", "verify(m, atLeast(2)).call()")) == [("TEST_WEAKENED", "invalid")]
+    vs = compare_test_facts("T.java", _one("assertEquals", 'assertEquals("a-b", f.get())'),
+                            _one("assertEquals", 'assertEquals("a", f.get())'))
+    assert [v.rule for v in vs] == ["TEST_WEAKENED"] and '"a-b"' in vs[0].detail
+    assert rules(_one("assertThat.hasSize", "assertThat(xs).hasSize(3)"),
+                 _one("assertThat.hasSize", "assertThat(xs).hasSize(2)")) == [("TEST_WEAKENED", "invalid")]
+
+
+def test_call_site_change_without_literal_change_is_adapted():
+    assert rules(_one("verify", "verify(m, times(2)).call(1L)"),
+                 _one("verify", "verify(m, times(2)).invoke(1)")) == [("TEST_ADAPTED", "warning")]
+    assert rules(_one("assertEquals", 'assertEquals("x", Old.of(log4j2).name())'),
+                 _one("assertEquals", 'assertEquals("x", New.create(log4j2).getName())')) == [("TEST_ADAPTED", "warning")]

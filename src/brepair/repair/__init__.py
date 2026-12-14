@@ -86,14 +86,21 @@ def initial_prompt(cfg: Config, s: BumpSample, ws: Workspace, workdir: str, brea
     )
 
 
+def test_edit_policy(prompt_version: str) -> str:
+    """A10 (revised 2026-12-14): the agent's test edits are kept in the build and judged by the A29 rule. Prompt v1
+    predates the decision and tells the model its test edits are ignored, so v1 runs keep the old restore policy."""
+    return "restore" if prompt_version == "v1" else "keep"
+
+
 def build_and_feedback(pc: ProjectContainer, ws: Workspace, it_dir: Path, sources, i: int, max_chars: int,
-                       apply_ok: bool) -> tuple[list, dict]:
-    """Sync workspace (with original tests restored inside the container), compile, test, collect feedback."""
+                       apply_ok: bool, policy: str = "keep") -> tuple[list, dict]:
+    """Sync workspace, compile, test, collect feedback. With policy "restore" the original tests are put back inside
+    the container first (old A10); with "keep" the agent's test edits are built as written (revised A10)."""
     comp = test = None
     ignored: list[str] = []
     if apply_ok:
         pc.sync(ws)
-        ignored = [f for f in ws.changed_files() if is_test_path(f)]
+        ignored = [f for f in ws.changed_files() if is_test_path(f)] if policy == "restore" else []
         for rel in ignored:  # tests are fixed: put the baseline version (or nothing) into the container
             base = ws.baseline_text(rel)
             target = f"{pc.workdir}/{rel}"
@@ -203,7 +210,8 @@ def run_loop(cfg: Config, s: BumpSample, ws: Workspace, pc: ProjectContainer, ll
             apply = ws.apply_edits(edits)
             apply_msgs = apply.messages
             apply_ok = apply.ok
-        items, meta = build_and_feedback(pc, ws, it_dir, sources, i, cfg.repair.feedback_max_chars, apply_ok)
+        items, meta = build_and_feedback(pc, ws, it_dir, sources, i, cfg.repair.feedback_max_chars, apply_ok,
+                                         test_edit_policy(cfg.repair.prompt_version))
         if not apply_ok:
             apply_msgs = apply_msgs + ["The patch was NOT applied (all edits of an iteration are applied or none)."]
         text = render_feedback(i, apply_msgs, items, meta["ignored_test_edits"])
@@ -261,6 +269,7 @@ def repair_sample(cfg: Config, env: DockerEnv, llm: BaseLLM, s: BumpSample, sp: 
         "rejected_tool_calls": loop.rejected_tool_calls,
         "time_repair_s": round(time.time() - t0, 1), "time_verify_s": verify.get("seconds"),
         "breaking_image": info, "workdir": workdir,
+        "prompt_version": cfg.repair.prompt_version, "test_edit_policy": test_edit_policy(cfg.repair.prompt_version),
     }
     write_json(sp.root / "repair.json", rec)
     return rec

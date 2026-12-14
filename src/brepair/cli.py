@@ -238,15 +238,18 @@ def _print_imports(rows: list[dict]) -> None:
         return (f"  {r['sample_id'][:10]} {r['project']:<22} {r['to_version']:<10} {r['prompt']:<28} {r['model']:<26} "
                 f"paper={r['paper_outcome']:<13} ours={r['outcome']}/{r['build_outcome']} "
                 f"tests={r['tests_total']} failed={r['tests_failed']} invalid={r['invalid_rules'] or '-'} "
-                f"tests_edit={r.get('test_change') or '-'} "
-                f"patch={r['patch_id']}")
+                f"tests_edit={r.get('test_change') or '-'} scope={r.get('change_scope') or '-'} "
+                f"dev_fix_match={r.get('dev_fix_matches')} {r.get('dev_fix_flags') or ''} patch={r['patch_id']}")
     counts = Counter(f"{r['outcome']}/{r['build_outcome']}" for r in rows)
     typer.echo(f"{len(rows)} imported record(s); ours (outcome/build): {dict(counts)}")
-    groups = [("PASS the tests in our environment, no invalid rule -> RQ1 labeling",
-               lambda r: r["build_outcome"] == "plausible" and r["outcome"] == "plausible"),
-              ("PASS the tests but INVALID (e.g. test edits)", lambda r: r["build_outcome"] == "plausible"
-               and r["outcome"] == "invalid"),
-              ("TEST FAILURE in our environment -> RQ2 known behavior-changing", lambda r: r["build_outcome"] == "test_fail"),
+    from brepair.imports import split_lists
+    lists = split_lists(rows)
+    groups = [("RQ1 labeling: PASS, valid, main code changed, not flaky", lambda r: r in lists["rq1_candidates"]),
+              ("PASS but flaky (A15, reported apart from the RQ1 counts)", lambda r: r in lists["rq1_flaky"]),
+              ("PASS, test-only repair (checked for weakening only; class in tests_edit)",
+               lambda r: r in lists["test_only_passing"]),
+              ("PASS but INVALID (weakened/unverified tests, build rules)", lambda r: r in lists["passing_but_invalid"]),
+              ("TEST FAILURE in our environment -> RQ2 known behavior-changing", lambda r: r in lists["rq2_test_failures"]),
               ("our build result DIFFERS from the paper", lambda r: r["differs_from_paper"]),
               ("errors / not evaluated", lambda r: r["state"] != "done")]
     for title, pred in groups:

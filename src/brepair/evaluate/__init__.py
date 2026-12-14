@@ -65,22 +65,40 @@ def test_change_class(invalid: InvalidReport) -> str | None:
     return None
 
 
+def change_scope(files: list[str]) -> str:
+    """main_only / main_and_test / test_only / other_only / none. RQ1 studies repairs that change main code; test-only
+    repairs are only checked for weakening (A29)."""
+    test = [f for f in files if is_test_path(f)]
+    main = [f for f in files if not is_test_path(f) and (f.endswith((".java", ".kt", ".groovy", ".scala"))
+                                                         or "src/main/" in f)]
+    if main and test:
+        return "main_and_test"
+    if main:
+        return "main_only"
+    if test:
+        return "test_only"
+    return "other_only" if files else "none"
+
+
 def diff_stats(patch: str) -> dict:
     try:
         ps = PatchSet(patch)
     except Exception:
-        return {"files_changed": None, "lines_added": None, "lines_removed": None}
+        return {"files_changed": None, "lines_added": None, "lines_removed": None, "change_scope": None}
+    files = [p.path for p in ps]
     return {"files_changed": len(ps), "lines_added": ps.added, "lines_removed": ps.removed,
-            "changed_files": [p.path for p in ps]}
+            "changed_files": files, "change_scope": change_scope(files)}
 
 
 def evaluate_sample(cfg: Config, env: DockerEnv, s: BumpSample, sp: SamplePaths, *,
-                    base_ws: Workspace | None = None, restore_tests: bool = True,
+                    base_ws: Workspace | None = None, restore_tests: bool | None = None,
                     coverage_only_if_passed: bool = False) -> dict:
     """restore_tests=False (imports, A27): build the repair exactly as published, so the build result can be compared
     with the paper's own outcome. Test edits are judged by the A29 rule either way (TEST_ADAPTED is recorded, not
     invalid; TEST_WEAKENED / TEST_UNVERIFIED are invalid)."""
     repair = read_json(sp.root / "repair.json") or {}
+    if restore_tests is None:  # follow what the repair loop did (A10); records without the field predate the change
+        restore_tests = repair.get("test_edit_policy", "restore") == "restore"
     patch = sp.repair_patch.read_text() if sp.repair_patch.exists() else ""
     base_ws = base_ws or Workspace(sp.workspace)
     ev_dir = sp.eval
@@ -179,6 +197,7 @@ def reclassify(env: DockerEnv, s: BumpSample, sp: SamplePaths, base_ws: Workspac
     rec["invalid_rules"] = invalid.rules
     rec["invalid_warnings"] = sorted({v.rule for v in invalid.violations if v.severity == "warning"})
     rec["test_change"] = test_change_class(invalid)
+    rec.update({k: v for k, v in diff_stats(patch).items() if k == "change_scope"})
     rec["build_outcome"] = build
     if invalid.invalid:
         rec["outcome"] = str(Outcome.INVALID)

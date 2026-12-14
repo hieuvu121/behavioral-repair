@@ -2,6 +2,14 @@
 
 A research framework that tests whether behavioral snapshots detect, and help avoid, behavior-breaking LLM repairs of breaking dependency updates (BUMP benchmark). The task spec is in `../v1.md`, the architecture in [docs/design.md](docs/design.md), and decisions in [docs/assumptions.md](docs/assumptions.md).
 
+## Research questions
+
+- **RQ1:** What types of behavioral errors do agent repairs make that still compile and pass the existing tests? (Goal: a taxonomy, e.g. return values, exceptions.)
+- **RQ2:** To what extent can behavioral snapshots detect incorrect repairs that still compile and pass the existing test suite?
+- **RQ3:** Does adding snapshot differences to the agent's feedback loop increase the rate of behavior-preserving repairs, compared with compile and test feedback only?
+
+RQ1 data comes from our own agent and from imported published repairs (A27). Byam is single-shot prompting, not an agent, so every RQ1 record is labeled by its source (`source`, `paper`, `model`, `prompt`) and Byam results are never pooled silently with agent results.
+
 ## Status
 
 - [x] Phase 0: environment and dataset check, see [docs/phase0-report.md](docs/phase0-report.md)
@@ -86,7 +94,7 @@ results/<run_id>/
     repair.json  repair.patch  eval/{compile.log, test.log, test_rerun.log, invalid.json, ...}  outcome.json
     analysis/{view.md, view.json, java_facts.json, prelabels.json}  workspace/
     imports/<patch_id>/{repair.json, repair.patch, eval/, outcome.json, analysis/, status.json}   # import runs
-  imports.csv  rq1_candidates.csv  passing_but_invalid.csv  rq2_test_failures.csv                # import runs
+  imports.csv  rq1_candidates.csv  rq1_flaky.csv  test_only_passing.csv  passing_but_invalid.csv  rq2_test_failures.csv  # import runs (A30)
 ```
 
 ## Development

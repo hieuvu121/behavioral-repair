@@ -28,6 +28,7 @@ from brepair.imports import byam
 from brepair.store import (
     RunPaths,
     SamplePaths,
+    dev_fix_summary,
     load_status,
     read_json,
     read_jsonl,
@@ -44,7 +45,7 @@ IMPORT_FIELDS = [
     "source", "paper", "model", "prompt", "paper_outcome",
     "patch_id", "n_records_same_patch", "state", "reason",
     "outcome", "build_outcome", "expected_build_outcome", "differs_from_paper", "invalid_rules", "invalid_warnings",
-    "test_change",
+    "test_change", "change_scope", "dev_fix_matches", "dev_fix_flags",
     "flaky_tests", "tests_total", "tests_failed", "failed_tests",
     "coverage_status", "changed_code_lines", "changed_lines_covered", "changed_methods", "changed_methods_covered",
     "files_changed", "lines_added", "lines_removed", "changed_files",
@@ -210,7 +211,8 @@ def rebuild_imports(rp: RunPaths) -> list[dict]:
                     "outcome": out.get("outcome"), "build_outcome": b, "expected_build_outcome": exp,
                     "differs_from_paper": (b != exp) if b and st.state == "done" else None,
                     "invalid_rules": out.get("invalid_rules"), "invalid_warnings": out.get("invalid_warnings"),
-                    "test_change": out.get("test_change"),
+                    "test_change": out.get("test_change"), "change_scope": out.get("change_scope"),
+                    **dev_fix_summary(ip.analysis / "view.json"),
                     "flaky_tests": out.get("flaky_tests"), "tests_total": out.get("tests_total"),
                     "tests_failed": out.get("tests_failed"), "failed_tests": out.get("failed_tests"),
                     **{k: out.get(k) for k in ("coverage_status", "changed_code_lines", "changed_lines_covered",
@@ -222,14 +224,26 @@ def rebuild_imports(rp: RunPaths) -> list[dict]:
                     "patch_path": str(ip.repair_patch),
                 })
     _write_table(rp.root / "imports.jsonl", rp.root / "imports.csv", rows)
-    passing = [r for r in rows if r["build_outcome"] == "plausible"]
-    _write_table(rp.root / "rq1_candidates.jsonl", rp.root / "rq1_candidates.csv",
-                 [r for r in passing if r["outcome"] == "plausible"])  # passing + no invalid rule: to label
-    _write_table(rp.root / "passing_but_invalid.jsonl", rp.root / "passing_but_invalid.csv",
-                 [r for r in passing if r["outcome"] == "invalid"])
-    _write_table(rp.root / "rq2_test_failures.jsonl", rp.root / "rq2_test_failures.csv",
-                 [r for r in rows if r["build_outcome"] == "test_fail"])
+    for name, rs in split_lists(rows).items():
+        _write_table(rp.root / f"{name}.jsonl", rp.root / f"{name}.csv", rs)
     return rows
+
+
+MAIN_SCOPES = ("main_only", "main_and_test")
+
+
+def split_lists(rows: list[dict]) -> dict[str, list[dict]]:
+    """RQ1 = passing, valid, main code changed, not flaky (A15: plausible+flaky reported separately). Test-only
+    repairs are only checked for weakening (A29) and kept apart."""
+    passing = [r for r in rows if r["build_outcome"] == "plausible"]
+    ok = [r for r in passing if r["outcome"] == "plausible"]
+    return {
+        "rq1_candidates": [r for r in ok if r.get("change_scope") in MAIN_SCOPES and not r.get("flaky_tests")],
+        "rq1_flaky": [r for r in ok if r.get("change_scope") in MAIN_SCOPES and r.get("flaky_tests")],
+        "test_only_passing": [r for r in passing if r.get("change_scope") == "test_only"],
+        "passing_but_invalid": [r for r in passing if r["outcome"] == "invalid" and r.get("change_scope") != "test_only"],
+        "rq2_test_failures": [r for r in rows if r["build_outcome"] == "test_fail"],
+    }
 
 
 def _write_table(jsonl: Path, csv_path: Path, rows: list[dict]) -> None:
