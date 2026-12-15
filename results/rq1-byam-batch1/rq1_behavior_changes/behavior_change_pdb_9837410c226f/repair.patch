@@ -1,0 +1,25 @@
+diff --git a/src/main/java/com/feedzai/commons/sql/abstraction/engine/impl/mysql/MySqlQueryExceptionHandler.java b/src/main/java/com/feedzai/commons/sql/abstraction/engine/impl/mysql/MySqlQueryExceptionHandler.java
+index 54de393..88f76e3 100644
+--- a/src/main/java/com/feedzai/commons/sql/abstraction/engine/impl/mysql/MySqlQueryExceptionHandler.java
++++ b/src/main/java/com/feedzai/commons/sql/abstraction/engine/impl/mysql/MySqlQueryExceptionHandler.java
+@@ -18,9 +18,8 @@ package com.feedzai.commons.sql.abstraction.engine.impl.mysql;
+ 
+ import com.feedzai.commons.sql.abstraction.engine.handler.QueryExceptionHandler;
+ 
+-import com.mysql.jdbc.exceptions.MySQLTimeoutException;
+-
+ import java.sql.SQLException;
++import java.util.concurrent.TimeUnit;
+ 
+ /**
+  * A specific implementation of {@link QueryExceptionHandler} for MySQL engine.
+@@ -37,7 +36,8 @@ public class MySqlQueryExceptionHandler extends QueryExceptionHandler {
+ 
+     @Override
+     public boolean isTimeoutException(final SQLException exception) {
+-        return exception instanceof MySQLTimeoutException || super.isTimeoutException(exception);
++        return exception.getCause() instanceof com.mysql.cj.jdbc.exceptions.CommunicationsException
++                || super.isTimeoutException(exception);
+     }
+ 
+     @Override
