@@ -313,7 +313,7 @@ index f6851ed..8e1e40c 100755
 
 ### jclouds in detail
 
-- **Library update:** `org.yaml:snakeyaml` **1.32 → 2.0** (major); BUMP sample `b2edf635da83fd076262a41751c6f773c17f3b76` (https://github.com/apache/jclouds/pull/169). snakeyaml 2.0 removed the `Constructor(Class)` constructor; the replacement is `Constructor(Class, LoaderOptions)`. No developer fix in BUMP.
+- **Library update:** `org.yaml:snakeyaml` **1.32 → 2.0** (major); BUMP sample `b2edf635da83fd076262a41751c6f773c17f3b76` (https://github.com/apache/jclouds/pull/169). With snakeyaml 2.0 the one-argument `Constructor` takes a `LoaderOptions`, so `new Constructor(Config.class)` no longer compiles: breaking-build errors `83: incompatible types: java.lang.Class<...Config> cannot be converted to org.yaml.snakeyaml.LoaderOptions` and the same at `YamlNode.java:114` [Byam data]. The type-keeping replacement is `Constructor(Class, LoaderOptions)`. No developer fix in BUMP.
 - **Wrong repair:** Byam, `gpt-4o-mini` / `baseline_buggy_line_api_diff`. **Correct repair shown:** `deepseek-deepseek-chat` / `baseline` (same change as 5 other model/prompt combinations).
 
 **Original code** (`apis/byon/src/main/java/org/jclouds/byon/functions/NodesFromYamlStream.java`, lines 76–100):
