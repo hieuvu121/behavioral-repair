@@ -1,0 +1,36 @@
+[ERROR] Tests run: 32, Failures: 16, Errors: 0, Skipped: 0, Time elapsed: 86.688 s <<< FAILURE! - in TestSuite
+[ERROR] org.jclouds.byon.suppliers.NodesParsedFromSupplierTest.testMustParseSomething  Time elapsed: 0.043 s  <<< FAILURE!
+[ERROR] org.jclouds.byon.config.YamlNodeStoreModuleTest.deleteObject[instance1, bear](1)  Time elapsed: 0.001 s  <<< FAILURE!
+[ERROR] org.jclouds.byon.functions.NodesFromYamlTest.testNodesParse  Time elapsed: 0.003 s  <<< FAILURE!
+[ERROR] org.jclouds.byon.functions.NodesFromYamlTest.testNodesParseLocation  Time elapsed: 0.025 s  <<< FAILURE!
+[ERROR] org.jclouds.byon.functions.NodesFromYamlTest.testNodesParseWhenCredentialInUrl  Time elapsed: 0.037 s  <<< FAILURE!
+[ERROR] org.jclouds.byon.config.YamlNodeStoreModuleTest.deleteObject[instance2, apple](2)  Time elapsed: 0.05 s  <<< FAILURE!
+[ERROR] org.jclouds.byon.config.YamlNodeStoreModuleTest.deleteObject[instance2, francis](3)  Time elapsed: 0.023 s  <<< FAILURE!
+[ERROR] org.jclouds.byon.config.YamlNodeStoreModuleTest.deleteObject[instance4, robot](4)  Time elapsed: 0.022 s  <<< FAILURE!
+[ERROR] org.jclouds.byon.config.YamlNodeStoreModuleTest.testDefaultConsistentAcrossMultipleInjectors  Time elapsed: 0.034 s  <<< FAILURE!
+[ERROR] org.jclouds.byon.config.YamlNodeStoreModuleTest.testProvidedConsistentAcrossMultipleInjectors  Time elapsed: 0.03 s  <<< FAILURE!
+[ERROR] org.jclouds.byon.config.YamlNodeStoreModuleTest.testProvidedConsistentAcrossRepeatedWrites  Time elapsed: 0.054 s  <<< FAILURE!
+[ERROR] org.jclouds.byon.config.YamlNodeStoreModuleTest.testProvidedMapWithValue  Time elapsed: 0.032 s  <<< FAILURE!
+[ERROR] org.jclouds.byon.BYONComputeServiceLiveTest.testCanRunCommandAsCurrentUser  Time elapsed: 0.016 s  <<< FAILURE!
+[ERROR] org.jclouds.byon.BYONComputeServiceTest.BYONComputeServiceTest  Time elapsed: 0.367 s  <<< FAILURE!
+[ERROR] org.jclouds.byon.BYONComputeServiceTest.BYONComputeServiceTest  Time elapsed: 0.314 s  <<< FAILURE!
+[ERROR] org.jclouds.byon.BYONComputeServiceTest.BYONComputeServiceTest  Time elapsed: 0.272 s  <<< FAILURE!
+[ERROR]   BYONComputeServiceLiveTest.testCanRunCommandAsCurrentUser:75 » ClassCast class java.util.LinkedHashMap cannot be cast to class org.jclouds.byon.functions.NodesFromYamlStream$Config (java.util.LinkedHashMap is in module java.base of loader 'bootstrap'; org.jclouds.byon.functions.NodesFromYamlStream$Config is in unnamed module of loader 'app')
+[ERROR]   Run 2: BYONComputeServiceTest.testNodesParseWithClasspathUrl:64->assertNodesParse:74 » ClassCast class java.util.LinkedHashMap cannot be cast to class org.jclouds.byon.functions.NodesFromYamlStream$Config (java.util.LinkedHashMap is in module java.base of loader 'bootstrap'; org.jclouds.byon.functions.NodesFromYamlStream$Config is in unnamed module of loader 'app')
+[ERROR]   Run 3: BYONComputeServiceTest.testNodesParseWithFileUrl:58->assertNodesParse:74 » ClassCast class java.util.LinkedHashMap cannot be cast to class org.jclouds.byon.functions.NodesFromYamlStream$Config (java.util.LinkedHashMap is in module java.base of loader 'bootstrap'; org.jclouds.byon.functions.NodesFromYamlStream$Config is in unnamed module of loader 'app')
+[ERROR]   Run 4: BYONComputeServiceTest.testNodesWithLocations:95 » ClassCast class java.util.LinkedHashMap cannot be cast to class org.jclouds.byon.functions.NodesFromYamlStream$Config (java.util.LinkedHashMap is in module java.base of loader 'bootstrap'; org.jclouds.byon.functions.NodesFromYamlStream$Config is in unnamed module of loader 'app')
+[ERROR]   YamlNodeStoreModuleTest.deleteObject:58->check:142->put:183 » UncheckedExecution java.lang.ClassCastException: class java.util.LinkedHashMap cannot be cast to class org.jclouds.byon.domain.YamlNode (java.util.LinkedHashMap is in module java.base of loader 'bootstrap'; org.jclouds.byon.domain.YamlNode is in unnamed module of loader 'app')
+[ERROR]   YamlNodeStoreModuleTest.deleteObject:58->check:142->put:181 expected [0] but found [1]
+[ERROR]   YamlNodeStoreModuleTest.deleteObject:58->check:142->put:181 expected [0] but found [1]
+[ERROR]   YamlNodeStoreModuleTest.deleteObject:58->check:142->put:181 expected [0] but found [1]
+[ERROR]   YamlNodeStoreModuleTest.testDefaultConsistentAcrossMultipleInjectors:100->put:181 expected [0] but found [1]
+[ERROR]   YamlNodeStoreModuleTest.testProvidedConsistentAcrossMultipleInjectors:90->put:183 » UncheckedExecution java.lang.ClassCastException: class java.util.LinkedHashMap cannot be cast to class org.jclouds.byon.domain.YamlNode (java.util.LinkedHashMap is in module java.base of loader 'bootstrap'; org.jclouds.byon.domain.YamlNode is in unnamed module of loader 'app')
+[ERROR]   YamlNodeStoreModuleTest.testProvidedConsistentAcrossRepeatedWrites:82->check:142->put:183 » UncheckedExecution java.lang.ClassCastException: class java.util.LinkedHashMap cannot be cast to class org.jclouds.byon.domain.YamlNode (java.util.LinkedHashMap is in module java.base of loader 'bootstrap'; org.jclouds.byon.domain.YamlNode is in unnamed module of loader 'app')
+[ERROR]   YamlNodeStoreModuleTest.testProvidedMapWithValue:66->checkConsistent:165 » UncheckedExecution java.lang.ClassCastException: class java.util.LinkedHashMap cannot be cast to class org.jclouds.byon.domain.YamlNode (java.util.LinkedHashMap is in module java.base of loader 'bootstrap'; org.jclouds.byon.domain.YamlNode is in unnamed module of loader 'app')
+[ERROR]   NodesFromYamlTest.testNodesParse:54 » ClassCast class java.util.LinkedHashMap cannot be cast to class org.jclouds.byon.functions.NodesFromYamlStream$Config (java.util.LinkedHashMap is in module java.base of loader 'bootstrap'; org.jclouds.byon.functions.NodesFromYamlStream$Config is in unnamed module of loader 'app')
+[ERROR]   NodesFromYamlTest.testNodesParseLocation:63 » ClassCast class java.util.LinkedHashMap cannot be cast to class org.jclouds.byon.functions.NodesFromYamlStream$Config (java.util.LinkedHashMap is in module java.base of loader 'bootstrap'; org.jclouds.byon.functions.NodesFromYamlStream$Config is in unnamed module of loader 'app')
+[ERROR]   NodesFromYamlTest.testNodesParseWhenCredentialInUrl:72 » ClassCast class java.util.LinkedHashMap cannot be cast to class org.jclouds.byon.functions.NodesFromYamlStream$Config (java.util.LinkedHashMap is in module java.base of loader 'bootstrap'; org.jclouds.byon.functions.NodesFromYamlStream$Config is in unnamed module of loader 'app')
+[ERROR]   NodesParsedFromSupplierTest.testMustParseSomething » Test 
+[ERROR] Tests run: 29, Failures: 14, Errors: 0, Skipped: 0
+[INFO] BUILD FAILURE
+[ERROR]   mvn <args> -rf :byon

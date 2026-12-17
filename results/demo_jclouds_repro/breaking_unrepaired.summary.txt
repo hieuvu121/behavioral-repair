@@ -1,0 +1,6 @@
+[ERROR] /jclouds/apis/byon/src/main/java/org/jclouds/byon/domain/YamlNode.java:[114,64] incompatible types: java.lang.Class<org.jclouds.byon.domain.YamlNode> cannot be converted to org.yaml.snakeyaml.LoaderOptions
+[ERROR] /jclouds/apis/byon/src/main/java/org/jclouds/byon/functions/NodesFromYamlStream.java:[83,55] incompatible types: java.lang.Class<org.jclouds.byon.functions.NodesFromYamlStream.Config> cannot be converted to org.yaml.snakeyaml.LoaderOptions
+[INFO] BUILD FAILURE
+[ERROR] /jclouds/apis/byon/src/main/java/org/jclouds/byon/domain/YamlNode.java:[114,64] incompatible types: java.lang.Class<org.jclouds.byon.domain.YamlNode> cannot be converted to org.yaml.snakeyaml.LoaderOptions
+[ERROR] /jclouds/apis/byon/src/main/java/org/jclouds/byon/functions/NodesFromYamlStream.java:[83,55] incompatible types: java.lang.Class<org.jclouds.byon.functions.NodesFromYamlStream.Config> cannot be converted to org.yaml.snakeyaml.LoaderOptions
+[ERROR]   mvn <args> -rf :byon

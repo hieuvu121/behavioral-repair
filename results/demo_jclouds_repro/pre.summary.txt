@@ -1,0 +1,6 @@
+[ERROR] Tests run: 32, Failures: 1, Errors: 0, Skipped: 0, Time elapsed: 89.818 s <<< FAILURE! - in TestSuite
+[ERROR] org.jclouds.byon.BYONComputeServiceLiveTest.testCanRunCommandAsCurrentUser  Time elapsed: 0.191 s  <<< FAILURE!
+[ERROR]   BYONComputeServiceLiveTest.testCanRunCommandAsCurrentUser:75 » Runtime java.io.FileNotFoundException: /root/.ssh/id_rsa (No such file or directory)
+[ERROR] Tests run: 32, Failures: 1, Errors: 0, Skipped: 0
+[INFO] BUILD FAILURE
+[ERROR]   mvn <args> -rf :byon
