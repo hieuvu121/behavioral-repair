@@ -115,3 +115,9 @@ external/bump/ BUMP benchmark (git clone, not modified, git-ignored)
 external/bacardi/ Byam replication package (git clone, read-only, git-ignored)
 docs/          phase reports, design, assumptions
 ```
+
+## Data sources
+
+- Breaking dependency updates and Docker images: BUMP (https://github.com/chains-project/bump).
+- Imported single-shot repairs (`results/rq1-byam-batch1/**/repair.patch`): Byam's replication package (https://github.com/chains-project/bacardi). These are Byam's LLM outputs, re-evaluated here; they are not repairs produced by this framework.
+- `results/` holds only selected, committed summaries; full build logs, Docker images and Maven caches are not in the repository.
